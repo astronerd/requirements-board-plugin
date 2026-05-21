@@ -1,0 +1,794 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Presmo 需求</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0d0e10;
+    --panel: #16181c;
+    --panel-2: #1d2025;
+    --panel-3: #23262d;
+    --border: #2a2e35;
+    --border-strong: #3a3f48;
+    --text: #e6e7e9;
+    --muted: #8d9097;
+    --dim: #6b6e74;
+    --accent: #7c5cff;
+    --accent-soft: rgba(124, 92, 255, 0.15);
+    --green: #34c759;
+    --green-soft: rgba(52, 199, 89, 0.15);
+    --orange: #ff9f0a;
+    --orange-soft: rgba(255, 159, 10, 0.15);
+    --red: #ff453a;
+    --red-soft: rgba(255, 69, 58, 0.15);
+    --yellow: #ffd60a;
+    --yellow-soft: rgba(255, 214, 10, 0.15);
+    --blue: #4a9eff;
+    --blue-soft: rgba(74, 158, 255, 0.15);
+    --purple: #b29bff;
+    --purple-soft: rgba(178, 155, 255, 0.15);
+    --cyan: #5ac8fa;
+    --cyan-soft: rgba(90, 200, 250, 0.16);
+    --pink: #ff6c93;
+    --pink-soft: rgba(255, 108, 147, 0.16);
+    --teal: #4fd1c5;
+    --teal-soft: rgba(79, 209, 197, 0.16);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.45 -apple-system, "SF Pro", system-ui, "Segoe UI", sans-serif; }
+
+  /* Layout: top bar + left sidebar + main */
+  body { display: grid; grid-template-rows: auto 1fr; grid-template-columns: 260px 1fr; grid-template-areas: "head head" "side main"; height: 100vh; overflow: hidden; }
+  header { grid-area: head; background: var(--panel); border-bottom: 1px solid var(--border); padding: 12px 20px; display: flex; align-items: center; gap: 16px; }
+  header .title { font-weight: 700; font-size: 14px; }
+  header .count { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  header input[type="search"] { flex: 1; max-width: 420px; margin-left: auto; background: var(--panel-2); border: 1px solid var(--border); color: var(--text); padding: 7px 12px; border-radius: 6px; outline: none; font-size: 13px; }
+  header input[type="search"]:focus { border-color: var(--accent); }
+  header button { background: var(--accent); color: #fff; border: 0; padding: 7px 14px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; }
+  header button:hover { background: #6e4dff; }
+  header .save-state { font-size: 11px; color: var(--muted); margin-left: 12px; font-variant-numeric: tabular-nums; min-width: 80px; text-align: right; }
+  header .save-state.saving { color: var(--orange); }
+  header .save-state.saved { color: var(--green); }
+  header .save-state.error { color: var(--red); }
+
+  aside { grid-area: side; background: var(--panel); border-right: 1px solid var(--border); overflow-y: auto; padding: 14px 0; }
+  aside h2 { margin: 0 18px 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--dim); font-weight: 600; }
+  aside .group { margin-bottom: 16px; }
+  aside .row { display: flex; align-items: center; gap: 8px; padding: 6px 18px; cursor: pointer; user-select: none; font-size: 12px; }
+  aside .row:hover { background: var(--panel-2); }
+  aside .row.active { background: var(--panel-3); }
+  aside .row .icon { width: 18px; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
+  aside .row.active .icon { color: var(--text); }
+  .lc { width: 14px; height: 14px; display: inline-block; vertical-align: -2px; stroke-width: 2; }
+  .pill .lc { width: 11px; height: 11px; margin-right: 3px; vertical-align: -1px; }
+  td.cat-cell .lc { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; color: var(--muted); }
+  aside .row .name { flex: 1; }
+  aside .row .n { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  aside .row.muted .name { color: var(--muted); }
+
+  main { grid-area: main; overflow: auto; padding: 0; }
+
+  /* Toolbar above table — height is locked so thead can stick flush below.
+     If chips wrap onto a second row, we still keep min-height at 49px and
+     allow growth; thead top tracks it via the --toolbar-h custom prop. */
+  .toolbar { position: sticky; top: 0; background: var(--bg); padding: 11px 20px; border-bottom: 1px solid var(--border); z-index: 5; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; min-height: 49px; }
+  .toolbar label { font-size: 11px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+  .toolbar select { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); padding: 4px 8px; border-radius: 4px; font-size: 12px; }
+  .toolbar .toggle { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px; cursor: pointer; font-size: 11px; user-select: none; }
+  .toolbar .toggle.on { background: var(--accent-soft); border-color: var(--accent); color: var(--purple); }
+  .toolbar .chips { display: flex; gap: 4px; flex-wrap: wrap; }
+  .chip { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); padding: 3px 9px; border-radius: 999px; font-size: 11px; cursor: pointer; user-select: none; }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chip .n { color: var(--muted); margin-left: 4px; font-variant-numeric: tabular-nums; }
+  .chip.on .n { color: rgba(255,255,255,0.7); }
+
+  /* Table — fixed layout + shared <colgroup> so columns align across
+     every grouped <table>. Widths live on <col>, not on individual <td>. */
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  col.col-id      { width: 60px; }
+  col.col-title   { width: auto; }
+  col.col-cat     { width: 150px; }
+  col.col-type    { width: 95px; }
+  col.col-pri     { width: 56px; }
+  col.col-status  { width: 130px; }
+  col.col-handoff { width: 130px; }
+  col.col-date    { width: 96px; }
+  col.col-notes   { width: 30%; }
+  col.col-act     { width: 32px; }
+  thead th { position: sticky; top: 49px; background: var(--bg); z-index: 4; border-bottom: 1px solid var(--border); padding: 10px 12px; text-align: left; font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  tbody tr { border-bottom: 1px solid var(--border); }
+  tbody tr:hover { background: var(--panel); }
+  tbody tr.expanded { background: var(--panel-2); }
+  tbody tr.completed td:not(.notes-cell) { opacity: 0.55; }
+  tbody tr.deprecated td { text-decoration: line-through; opacity: 0.45; }
+  td { padding: 8px 12px; vertical-align: top; font-size: 12.5px; overflow: hidden; word-break: break-word; }
+  td.id-cell { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-weight: 600; color: var(--accent); white-space: nowrap; }
+  td.title-cell .t { font-weight: 600; }
+  td.title-cell .meta { color: var(--muted); font-size: 10.5px; margin-top: 2px; }
+  td.cat-cell { color: var(--muted); }
+  td.cat-cell .cat-name { display: inline-block; vertical-align: middle; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: calc(100% - 22px); }
+  td.date-cell { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 11.5px; }
+  td.notes-cell { color: #c2c5cb; font-size: 12px; line-height: 1.5; }
+  tr.group-divider td { background: var(--panel); padding: 14px 20px 6px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; border-bottom: 1px solid var(--border); }
+  tr.group-divider:hover td { background: var(--panel); }
+  tr.group-divider .g-label { color: var(--text); }
+  tr.group-divider .g-count { color: var(--dim); margin-left: 8px; font-variant-numeric: tabular-nums; }
+  td.notes-cell .clamp { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  tr.expanded td.notes-cell .clamp { -webkit-line-clamp: unset; line-clamp: unset; display: block; }
+  td.actions { width: 32px; text-align: right; white-space: nowrap; }
+  td.actions button { background: transparent; color: var(--dim); border: 0; padding: 4px; cursor: pointer; font-size: 14px; line-height: 1; border-radius: 3px; }
+  td.actions button:hover { color: var(--red); background: var(--red-soft); }
+  .expand-toggle { background: none; border: 0; color: var(--accent); cursor: pointer; font-size: 11px; padding: 2px 4px; }
+
+  /* Inline edit */
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; cursor: pointer; user-select: none; max-width: 100%; }
+  .pill.status-planned     { background: var(--orange-soft); color: #ffc97a; }
+  .pill.status-in_progress { background: var(--yellow-soft); color: var(--yellow); }
+  .pill.status-ongoing     { background: var(--teal-soft); color: var(--teal); }
+  .pill.status-spec_written{ background: var(--blue-soft); color: var(--blue); }
+  .pill.status-deferred    { background: rgba(141,144,151,0.18); color: var(--muted); }
+  .pill.status-completed   { background: var(--green-soft); color: var(--green); }
+  .pill.status-deprecated  { background: var(--red-soft); color: var(--red); text-decoration: line-through; }
+  .pill.status-designer_owned { background: var(--purple-soft); color: var(--purple); }
+  .pill.handoff-verify     { background: var(--cyan-soft);   color: var(--cyan); }
+  .pill.handoff-review     { background: var(--blue-soft);   color: var(--blue); }
+  .pill.handoff-write_req  { background: var(--pink-soft);   color: var(--pink); }
+  .pill.handoff-write_spec { background: var(--purple-soft); color: var(--purple); }
+  .pill.handoff-discuss    { background: var(--yellow-soft); color: var(--yellow); }
+  .pill.type-spec-driven   { background: var(--purple-soft); color: var(--purple); }
+  .pill.type-正常做         { background: var(--blue-soft); color: var(--blue); }
+  .pill.type-需设计师       { background: var(--orange-soft); color: #ffb952; }
+  .pill.pri-P1 { background: var(--red-soft); color: #ff8077; }
+  .pill.pri-P2 { background: var(--orange-soft); color: #ffb952; }
+  .pill.pri-P3 { background: rgba(141,144,151,0.18); color: var(--muted); }
+  .pill.empty { background: transparent; color: var(--dim); border: 1px dashed var(--border); }
+
+  .edit-input { background: var(--panel-3); border: 1px solid var(--accent); color: var(--text); padding: 4px 8px; border-radius: 4px; font: inherit; font-size: 12.5px; width: 100%; outline: none; }
+  .edit-textarea { background: var(--panel-3); border: 1px solid var(--accent); color: var(--text); padding: 6px 8px; border-radius: 4px; font: inherit; font-size: 12px; width: 100%; min-height: 80px; outline: none; resize: vertical; }
+  .edit-select { background: var(--panel-3); border: 1px solid var(--accent); color: var(--text); padding: 4px 8px; border-radius: 4px; font: inherit; outline: none; }
+
+  .empty-state { padding: 60px 20px; text-align: center; color: var(--muted); }
+
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--panel-3); border-radius: 5px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--border-strong); }
+</style>
+</head>
+<body>
+<header>
+  <span class="title">Presmo 需求</span>
+  <span class="count" id="count">…</span>
+  <input type="search" id="q" placeholder="搜索 ID / 标题 / 说明 / 分类…" autofocus>
+  <button id="add">+ 新增</button>
+  <span class="save-state" id="saveState">就绪</span>
+</header>
+<aside>
+  <div class="group">
+    <h2>Handoff（待 AI 处理）</h2>
+    <div id="handoffList"></div>
+  </div>
+  <div class="group">
+    <h2>分类</h2>
+    <div id="cats"></div>
+  </div>
+  <div class="group">
+    <h2>状态</h2>
+    <div id="statusList"></div>
+  </div>
+</aside>
+<main>
+  <div class="toolbar">
+    <label>分组
+      <select id="groupBy">
+        <option value="none">无</option>
+        <option value="category" selected>按分类</option>
+        <option value="status">按状态</option>
+        <option value="type">按类型</option>
+      </select>
+    </label>
+    <label>排序
+      <select id="sortBy">
+        <option value="default">分类内顺序</option>
+        <option value="id-asc">ID ↑</option>
+        <option value="id-desc">ID ↓</option>
+        <option value="status">状态</option>
+        <option value="completed_at-desc">完成时间 ↓</option>
+        <option value="title">标题</option>
+      </select>
+    </label>
+    <span class="toggle" id="showCompleted">
+      <input type="checkbox" id="showCompletedChk" style="margin: 0">
+      显示已完成
+    </span>
+    <span class="toggle" id="showDeprecated">
+      <input type="checkbox" id="showDeprecatedChk" style="margin: 0">
+      显示已废弃
+    </span>
+    <div class="chips" id="typeChips" style="margin-left: auto"></div>
+  </div>
+  <div id="content"></div>
+</main>
+
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+<script>
+const STATUSES = [
+  { key: "planned",         name: "计划中",     icon: "lightbulb" },
+  { key: "in_progress",     name: "开发中",     icon: "hammer" },
+  { key: "ongoing",         name: "长期任务",   icon: "infinity" },
+  { key: "spec_written",    name: "spec 已写",  icon: "notebook-pen" },
+  { key: "deferred",        name: "推迟",       icon: "pause" },
+  { key: "designer_owned",  name: "设计师",     icon: "user" },
+  { key: "completed",       name: "已完成",     icon: "check-circle-2" },
+  { key: "deprecated",      name: "已废弃",     icon: "x-circle" },
+];
+
+// Handoff = explicit ask to Claude Code. Independent of status — an
+// in_progress item can still get a "verify" handoff. Server regenerates
+// AI_HANDOFF.md from these, and Claude reads it when the user says
+// "看下待办" / "check handoffs".
+const HANDOFFS = [
+  { key: "verify",     name: "验证完成度",  icon: "scan-eye",                color: "cyan" },
+  { key: "review",     name: "复审有效性",  icon: "search-check",            color: "blue" },
+  { key: "write_req",  name: "写需求",       icon: "pen-line",                color: "pink" },
+  { key: "write_spec", name: "写 spec",      icon: "file-pen-line",           color: "purple" },
+  { key: "discuss",    name: "待讨论",       icon: "message-circle-question", color: "yellow" },
+];
+const HANDOFF_NAME = Object.fromEntries(HANDOFFS.map((h) => [h.key, h.name]));
+const HANDOFF_ICON = Object.fromEntries(HANDOFFS.map((h) => [h.key, h.icon]));
+const STATUS_NAME = Object.fromEntries(STATUSES.map((s) => [s.key, s.name]));
+const STATUS_ICON = Object.fromEntries(STATUSES.map((s) => [s.key, s.icon]));
+
+// Category name → lucide icon. Anything missing falls back to "folder".
+const CATEGORY_ICONS = {
+  "编辑功能缺口（vs Keynote）": "pencil",
+  "基础架构":                  "layers",
+  "图像与色彩":                "image",
+  "稳定性":                    "shield-check",
+  "编辑功能":                  "pencil-ruler",
+  "超长导出":                  "download",
+  "待集中 E2E 验证":            "flame",
+  "导出":                      "share",
+  "开源发布":                  "package",
+  "视频管线":                  "clapperboard",
+  "渲染器":                    "wrench",
+  "学习模块":                  "graduation-cap",
+  "已废弃":                    "x",
+  "主题系统":                  "palette",
+  "Agent / 产品功能":           "bot",
+  "Bug / 细节修复":             "bug",
+  "Bug 修复":                  "bug",
+  "Claude Design 借鉴":         "brain",
+  "Claude Design 借鉴（2026-04-19 meeting）": "brain",
+  "Design 模式 + 无限画布":     "layout-dashboard",
+  "DSL 扩展 / Bake 族":          "wand-sparkles",
+  "Dual-mode Architecture":     "git-branch",
+  "Flywheel / 设计":             "rotate-cw",
+  "Prompt 系统":                "target",
+  "Skill / 设计系统":           "book-open",
+};
+// Categories in the legacy markdown often had an emoji prefix that the
+// migrator failed to split off (variation-selector edge cases), so
+// `it.category` may be either "🔧 渲染器" or just "渲染器". We strip the
+// leading emoji + whitespace for icon lookup, display, and de-dup.
+function normalizeCat(name) {
+  return String(name ?? "").replace(/^[\p{Extended_Pictographic}\uFE0F\u200D]+\s*/u, "").trim();
+}
+function catIcon(name) {
+  return CATEGORY_ICONS[normalizeCat(name)] ?? "folder";
+}
+function lc(name) {
+  return `<i data-lucide="${name}" class="lc"></i>`;
+}
+const TYPES = ["spec-driven", "正常做", "需设计师"];
+const PRIORITIES = ["P1", "P2", "P3"];
+
+const state = {
+  payload: null,
+  cat: null,         // category name filter; null = all
+  statusFilter: null,
+  handoffFilter: null,
+  typeFilter: new Set(),
+  q: "",
+  showCompleted: false,
+  showDeprecated: false,
+  groupBy: "category",
+  sortBy: "default",
+  expanded: new Set(),  // ids currently expanded
+  editing: null,        // { id, field }
+};
+
+const els = {
+  q: document.getElementById("q"),
+  cats: document.getElementById("cats"),
+  statusList: document.getElementById("statusList"),
+  handoffList: document.getElementById("handoffList"),
+  typeChips: document.getElementById("typeChips"),
+  content: document.getElementById("content"),
+  count: document.getElementById("count"),
+  groupBy: document.getElementById("groupBy"),
+  sortBy: document.getElementById("sortBy"),
+  showCompleted: document.getElementById("showCompletedChk"),
+  showDeprecated: document.getElementById("showDeprecatedChk"),
+  add: document.getElementById("add"),
+  saveState: document.getElementById("saveState"),
+};
+
+// ── Fetch + save ────────────────────────────────────────────────────
+
+async function fetchAll() {
+  setSaveState("loading", "加载中…");
+  const r = await fetch("/api/requirements");
+  state.payload = await r.json();
+  setSaveState("saved", "就绪");
+}
+
+async function patchItem(id, patch) {
+  setSaveState("saving", "保存中…");
+  const r = await fetch(`/api/requirements/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(patch),
+  });
+  if (!r.ok) {
+    setSaveState("error", `保存失败: ${r.status}`);
+    return;
+  }
+  const updated = await r.json();
+  // Replace in-memory.
+  const idx = state.payload.items.findIndex((i) => i.id === id);
+  if (idx >= 0) state.payload.items[idx] = updated;
+  setSaveState("saved", "已保存");
+  render();
+}
+
+async function createItem(body) {
+  setSaveState("saving", "新建中…");
+  const r = await fetch("/api/requirements", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) {
+    setSaveState("error", `新建失败: ${r.status}`);
+    return null;
+  }
+  const item = await r.json();
+  state.payload.items.unshift(item);
+  setSaveState("saved", "已新建");
+  render();
+  return item;
+}
+
+async function deleteItem(id) {
+  if (!confirm(`删除 ${id}？`)) return;
+  setSaveState("saving", "删除中…");
+  const r = await fetch(`/api/requirements/${encodeURIComponent(id)}`, { method: "DELETE" });
+  if (!r.ok) {
+    setSaveState("error", `删除失败: ${r.status}`);
+    return;
+  }
+  state.payload.items = state.payload.items.filter((i) => i.id !== id);
+  setSaveState("saved", "已删除");
+  render();
+}
+
+function setSaveState(kind, text) {
+  els.saveState.textContent = text;
+  els.saveState.className = `save-state ${kind}`;
+}
+
+// ── Filter / sort ───────────────────────────────────────────────────
+
+function visibleItems() {
+  let items = state.payload.items.slice();
+
+  if (!state.showCompleted) items = items.filter((i) => i.status !== "completed");
+  if (!state.showDeprecated) items = items.filter((i) => i.status !== "deprecated");
+  if (state.cat) items = items.filter((i) => normalizeCat(i.category) === state.cat);
+  if (state.statusFilter) items = items.filter((i) => i.status === state.statusFilter);
+  if (state.handoffFilter) {
+    items = state.handoffFilter === "*"
+      ? items.filter((i) => !!i.handoff)
+      : items.filter((i) => i.handoff === state.handoffFilter);
+  }
+  if (state.typeFilter.size > 0) items = items.filter((i) => state.typeFilter.has(i.type));
+  if (state.q) {
+    const q = state.q.toLowerCase();
+    items = items.filter((i) => {
+      const hay = [i.id, i.title, i.notes, i.category, i.status_note].filter(Boolean).join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  switch (state.sortBy) {
+    case "id-asc": items.sort((a, b) => a.id.localeCompare(b.id)); break;
+    case "id-desc": items.sort((a, b) => b.id.localeCompare(a.id)); break;
+    case "status": items.sort((a, b) => STATUSES.findIndex((s) => s.key === a.status) - STATUSES.findIndex((s) => s.key === b.status)); break;
+    case "completed_at-desc": items.sort((a, b) => (b.completed_at ?? "").localeCompare(a.completed_at ?? "")); break;
+    case "title": items.sort((a, b) => (a.title ?? "").localeCompare(b.title ?? "", "zh")); break;
+    // "default" = preserve incoming order
+  }
+
+  return items;
+}
+
+function countByStatus() {
+  const out = Object.fromEntries(STATUSES.map((s) => [s.key, 0]));
+  for (const it of state.payload.items) out[it.status] = (out[it.status] ?? 0) + 1;
+  return out;
+}
+
+function countByCategory() {
+  // Bucket by normalized name so emoji-prefix variants collapse into one row.
+  const out = new Map();
+  for (const it of state.payload.items) {
+    if (!state.showCompleted && it.status === "completed") continue;
+    if (!state.showDeprecated && it.status === "deprecated") continue;
+    const k = normalizeCat(it.category);
+    out.set(k, (out.get(k) ?? 0) + 1);
+  }
+  return out;
+}
+
+function countByHandoff() {
+  const out = Object.fromEntries(HANDOFFS.map((h) => [h.key, 0]));
+  let total = 0;
+  for (const it of state.payload.items) {
+    if (!it.handoff) continue;
+    out[it.handoff] = (out[it.handoff] ?? 0) + 1;
+    total++;
+  }
+  return { byKey: out, total };
+}
+
+function countByType() {
+  const out = Object.fromEntries(TYPES.map((t) => [t, 0]));
+  for (const it of state.payload.items) {
+    if (!state.showCompleted && it.status === "completed") continue;
+    if (!state.showDeprecated && it.status === "deprecated") continue;
+    if (it.type) out[it.type] = (out[it.type] ?? 0) + 1;
+  }
+  return out;
+}
+
+// ── Render sidebar ──────────────────────────────────────────────────
+
+function renderSidebar() {
+  // We re-render sidebar+toolbar HTML each call, so lucide.createIcons() must run after.
+  // Schedule it once at the end of render() instead of in two places.
+
+  // Handoff group
+  const { byKey: handoffCounts, total: handoffTotal } = countByHandoff();
+  const handoffRows = [
+    rowHtml("*", lc("clipboard-list"), "全部待办", handoffTotal, state.handoffFilter === "*", "handoff"),
+    ...HANDOFFS.map((h) => {
+      const n = handoffCounts[h.key] ?? 0;
+      return rowHtml(h.key, lc(h.icon), h.name, n, state.handoffFilter === h.key, "handoff");
+    }),
+  ];
+  els.handoffList.innerHTML = handoffRows.join("");
+  for (const row of els.handoffList.querySelectorAll(".row")) {
+    row.addEventListener("click", () => {
+      const v = row.dataset.cat;
+      state.handoffFilter = state.handoffFilter === v ? null : v;  // toggle off if same
+      render();
+    });
+  }
+
+  // Categories
+  const catCounts = countByCategory();
+  const cats = [...catCounts.entries()].sort((a, b) => a[0].localeCompare(b[0], "zh"));
+  const totalVisible = [...catCounts.values()].reduce((a, b) => a + b, 0);
+  const catRows = [
+    rowHtml(null, lc("inbox"), "全部", totalVisible, state.cat === null),
+    ...cats.map(([name, n]) => rowHtml(name, lc(catIcon(name)), name, n, state.cat === name)),
+  ];
+  els.cats.innerHTML = catRows.join("");
+  for (const row of els.cats.querySelectorAll(".row")) {
+    row.addEventListener("click", () => {
+      state.cat = row.dataset.cat || null;
+      render();
+    });
+  }
+
+  // Status list
+  const statusCounts = countByStatus();
+  const statusRows = [
+    rowHtml(null, lc("list"), "全部状态", state.payload.items.length, state.statusFilter === null, "status"),
+    ...STATUSES.map((s) => {
+      const n = statusCounts[s.key] ?? 0;
+      return rowHtml(s.key, lc(s.icon), s.name, n, state.statusFilter === s.key, "status");
+    }),
+  ];
+  els.statusList.innerHTML = statusRows.join("");
+  for (const row of els.statusList.querySelectorAll(".row")) {
+    row.addEventListener("click", () => {
+      state.statusFilter = row.dataset.cat || null;
+      // Auto-flip showCompleted/showDeprecated when user clicks those.
+      if (state.statusFilter === "completed") state.showCompleted = els.showCompleted.checked = true;
+      if (state.statusFilter === "deprecated") state.showDeprecated = els.showDeprecated.checked = true;
+      render();
+    });
+  }
+
+  // Type chips
+  const typeCounts = countByType();
+  els.typeChips.innerHTML = TYPES.map((t) => {
+    const on = state.typeFilter.has(t);
+    const n = typeCounts[t] ?? 0;
+    return `<span class="chip ${on ? 'on' : ''}" data-t="${esc(t)}">${esc(t)} <span class="n">${n}</span></span>`;
+  }).join("");
+  for (const c of els.typeChips.querySelectorAll(".chip")) {
+    c.addEventListener("click", () => {
+      const t = c.dataset.t;
+      state.typeFilter.has(t) ? state.typeFilter.delete(t) : state.typeFilter.add(t);
+      render();
+    });
+  }
+}
+
+function rowHtml(catKey, iconHtml, name, n, active, kind = "category") {
+  // iconHtml is trusted (we generate it via lc()); name is user data and gets escaped.
+  return `<div class="row ${active ? 'active' : ''} ${n === 0 ? 'muted' : ''}" data-cat="${esc(catKey ?? '')}" data-kind="${kind}">
+    <span class="icon">${iconHtml}</span>
+    <span class="name">${esc(name)}</span>
+    <span class="n">${n}</span>
+  </div>`;
+}
+
+// ── Render table ────────────────────────────────────────────────────
+
+function render() {
+  renderSidebar();
+  const items = visibleItems();
+  els.count.textContent = `共 ${items.length} 条 (全库 ${state.payload.items.length})`;
+
+  if (items.length === 0) {
+    els.content.innerHTML = `<div class="empty-state">没有匹配的需求</div>`;
+    return;
+  }
+
+  // Group
+  const groups = [];
+  if (state.groupBy === "none") {
+    groups.push({ label: null, items });
+  } else {
+    const key = state.groupBy === "category" ? "category" : state.groupBy === "status" ? "status" : "type";
+    const map = new Map();
+    for (const it of items) {
+      let g;
+      if (key === "status") g = STATUS_NAME[it.status] ?? it.status;
+      else if (key === "category") g = normalizeCat(it.category);
+      else g = it[key];
+      g = g || "(未指定)";
+      if (!map.has(g)) map.set(g, []);
+      map.get(g).push(it);
+    }
+    for (const [label, gItems] of map) groups.push({ label, items: gItems });
+  }
+
+  // One single table so the thead is the only sticky "title bar".
+  // Group dividers are rendered as full-width <tr> rows inside <tbody>.
+  const bodyParts = groups.map((g) => {
+    const divider = g.label === null
+      ? ""
+      : `<tr class="group-divider"><td colspan="10"><span class="g-label">${esc(g.label)}</span><span class="g-count">${g.items.length}</span></td></tr>`;
+    return divider + rowsHtml(g.items);
+  }).join("");
+  els.content.innerHTML = `<table>
+    <colgroup>
+      <col class="col-id"><col class="col-title"><col class="col-cat"><col class="col-type"><col class="col-pri"><col class="col-status"><col class="col-handoff"><col class="col-date"><col class="col-notes"><col class="col-act">
+    </colgroup>
+    <thead><tr>
+      <th>ID</th><th>标题</th><th>分类</th><th>类型</th><th>优先级</th><th>状态</th><th>Handoff</th><th>完成日</th><th>说明</th><th></th>
+    </tr></thead>
+    <tbody>${bodyParts}</tbody>
+  </table>`;
+  if (window.lucide) window.lucide.createIcons();
+
+  // Wire up interactions per row.
+  for (const row of els.content.querySelectorAll("tr[data-id]")) {
+    const id = row.dataset.id;
+    row.addEventListener("click", (e) => {
+      if (e.target.closest(".cell-edit")) return;
+      if (e.target.closest("button.delete")) return;
+      if (e.target.closest(".pill")) return;
+      if (e.target.closest("input,select,textarea")) return;
+      // Toggle expand on title click only.
+      if (e.target.closest("td.notes-cell") || e.target.closest("td.title-cell")) {
+        state.expanded.has(id) ? state.expanded.delete(id) : state.expanded.add(id);
+        render();
+      }
+    });
+    for (const pill of row.querySelectorAll(".pill")) {
+      pill.addEventListener("click", () => beginEdit(id, pill.dataset.field));
+    }
+    const del = row.querySelector("button.delete");
+    if (del) del.addEventListener("click", (e) => { e.stopPropagation(); deleteItem(id); });
+    const titleEl = row.querySelector(".cell-edit-title");
+    if (titleEl) titleEl.addEventListener("dblclick", () => beginEdit(id, "title"));
+    const idEl = row.querySelector(".cell-edit-id");
+    if (idEl) idEl.addEventListener("dblclick", () => beginEdit(id, "id"));
+    const notesEl = row.querySelector(".cell-edit-notes");
+    if (notesEl) notesEl.addEventListener("dblclick", () => beginEdit(id, "notes"));
+  }
+}
+
+function rowsHtml(items) {
+  return items.map((it) => {
+    const expanded = state.expanded.has(it.id);
+    const statusKey = it.status ?? "planned";
+    const statusName = STATUS_NAME[statusKey] ?? statusKey;
+    const statusIcon = STATUS_ICON[statusKey];
+    const handoffKey = it.handoff ?? null;
+    const handoffName = handoffKey ? (HANDOFF_NAME[handoffKey] ?? handoffKey) : null;
+    const handoffIcon = handoffKey ? HANDOFF_ICON[handoffKey] : null;
+    const completedStr = it.completed_at ?? "";
+    return `<tr data-id="${esc(it.id)}" class="${expanded ? 'expanded' : ''} ${statusKey === 'completed' ? 'completed' : ''} ${statusKey === 'deprecated' ? 'deprecated' : ''}">
+      <td class="id-cell cell-edit-id">${esc(it.id)}</td>
+      <td class="title-cell cell-edit-title">
+        <div class="t">${esc(it.title)}</div>
+        ${it.status_note ? `<div class="meta">${esc(it.status_note)}</div>` : ""}
+      </td>
+      <td class="cat-cell">${lc(catIcon(it.category))}<span class="cat-name" title="${esc(it.category ?? "")}">${esc(normalizeCat(it.category))}</span></td>
+      <td class="type-cell">${pillHtml("type", it.type)}</td>
+      <td class="pri-cell">${pillHtml("priority", it.priority)}</td>
+      <td class="status-cell">${pillHtml("status", statusKey, statusName, statusIcon)}</td>
+      <td class="handoff-cell">${pillHtml("handoff", handoffKey, handoffName, handoffIcon)}</td>
+      <td class="date-cell">${esc(completedStr)}</td>
+      <td class="notes-cell cell-edit-notes">
+        <div class="clamp">${markdownInline(it.notes ?? "")}</div>
+      </td>
+      <td class="actions"><button class="delete" title="删除">✕</button></td>
+    </tr>`;
+  }).join("");
+}
+
+function pillHtml(field, value, label, icon) {
+  if (!value) return `<span class="pill empty" data-field="${field}">＋</span>`;
+  const klass = field === "status" ? `status-${value}`
+              : field === "type"   ? `type-${value}`
+              : field === "priority" ? `pri-${value}`
+              : "";
+  const iconHtml = icon ? lc(icon) : "";
+  return `<span class="pill ${klass}" data-field="${field}">${iconHtml}${esc(label ?? value)}</span>`;
+}
+
+// ── Inline edit ─────────────────────────────────────────────────────
+
+function beginEdit(id, field) {
+  const item = state.payload.items.find((i) => i.id === id);
+  if (!item) return;
+
+  const row = els.content.querySelector(`tr[data-id="${cssEsc(id)}"]`);
+  if (!row) return;
+
+  if (field === "title") {
+    const cell = row.querySelector(".cell-edit-title");
+    const original = item.title ?? "";
+    cell.innerHTML = `<input class="edit-input" value="${esc(original)}">`;
+    const input = cell.querySelector("input");
+    input.focus(); input.select();
+    const commit = async () => {
+      const v = input.value.trim();
+      if (v !== original) await patchItem(id, { title: v });
+      else render();
+    };
+    input.addEventListener("blur", commit);
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } if (e.key === "Escape") render(); });
+    return;
+  }
+
+  if (field === "id") {
+    const original = item.id;
+    const cell = row.querySelector(".cell-edit-id");
+    cell.innerHTML = `<input class="edit-input" value="${esc(original)}">`;
+    const input = cell.querySelector("input");
+    input.focus(); input.select();
+    const commit = async () => {
+      const v = input.value.trim();
+      if (v && v !== original) await patchItem(id, { id: v });
+      else render();
+    };
+    input.addEventListener("blur", commit);
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } if (e.key === "Escape") render(); });
+    return;
+  }
+
+  if (field === "notes") {
+    const cell = row.querySelector(".cell-edit-notes");
+    const original = item.notes ?? "";
+    cell.innerHTML = `<textarea class="edit-textarea">${esc(original)}</textarea>`;
+    const ta = cell.querySelector("textarea");
+    ta.focus();
+    const commit = async () => {
+      const v = ta.value;
+      if (v !== original) await patchItem(id, { notes: v });
+      else render();
+    };
+    ta.addEventListener("blur", commit);
+    ta.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") render();
+      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); commit(); }
+    });
+    return;
+  }
+
+  // Dropdown for status / handoff / type / priority.
+  const opts = field === "status"  ? STATUSES.map((s) => ({ value: s.key, label: s.name }))
+             : field === "handoff" ? [{ value: "", label: "(无)" }, ...HANDOFFS.map((h) => ({ value: h.key, label: h.name }))]
+             : field === "type"    ? [{ value: "", label: "(空)" }, ...TYPES.map((t) => ({ value: t, label: t }))]
+             : field === "priority" ? [{ value: "", label: "(空)" }, ...PRIORITIES.map((p) => ({ value: p, label: p }))]
+             : null;
+  if (!opts) return;
+  const cell = row.querySelector(`.pill[data-field="${field}"]`)?.parentElement;
+  if (!cell) return;
+  const current = item[field] ?? "";
+  const sel = document.createElement("select");
+  sel.className = "edit-select";
+  for (const o of opts) {
+    const el = document.createElement("option");
+    el.value = o.value; el.textContent = o.label;
+    if (o.value === current) el.selected = true;
+    sel.appendChild(el);
+  }
+  cell.innerHTML = "";
+  cell.appendChild(sel);
+  sel.focus();
+  sel.addEventListener("change", async () => {
+    const v = sel.value || null;
+    await patchItem(id, { [field]: v });
+  });
+  sel.addEventListener("blur", () => render());
+  sel.addEventListener("keydown", (e) => { if (e.key === "Escape") render(); });
+}
+
+// ── Add ─────────────────────────────────────────────────────────────
+
+els.add.addEventListener("click", async () => {
+  const title = prompt("新需求标题：");
+  if (!title) return;
+  const item = await createItem({
+    title: title.trim(),
+    category: state.cat ?? "未分类",
+    category_icon: state.payload.items.find((i) => i.category === state.cat)?.category_icon ?? "",
+    status: "planned",
+  });
+  if (item) {
+    state.expanded.add(item.id);
+    render();
+  }
+});
+
+// ── Search / controls ──────────────────────────────────────────────
+
+els.q.addEventListener("input", () => { state.q = els.q.value; render(); });
+els.groupBy.addEventListener("change", () => { state.groupBy = els.groupBy.value; render(); });
+els.sortBy.addEventListener("change", () => { state.sortBy = els.sortBy.value; render(); });
+els.showCompleted.addEventListener("change", () => { state.showCompleted = els.showCompleted.checked; render(); });
+els.showDeprecated.addEventListener("change", () => { state.showDeprecated = els.showDeprecated.checked; render(); });
+
+// ── Util ────────────────────────────────────────────────────────────
+
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function cssEsc(s) { return String(s).replace(/(["\\])/g, "\\$1"); }
+function markdownInline(s) {
+  return esc(s)
+    .replace(/&lt;br ?\/?&gt;/g, "<br>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/`([^`]+)`/g, '<code style="background: var(--panel-3); padding: 1px 5px; border-radius: 3px; font-family: ui-monospace, Menlo, monospace; font-size: 11px">$1</code>');
+}
+
+// ── Boot ────────────────────────────────────────────────────────────
+
+(async () => {
+  await fetchAll();
+  render();
+})();
+</script>
+</body>
+</html>

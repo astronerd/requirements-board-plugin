@@ -1,0 +1,21 @@
+{
+  "name": "requirements-board",
+  "owner": {
+    "name": "dawei",
+    "email": "daweigeng@me.com"
+  },
+  "metadata": {
+    "description": "Local requirements editor + AI handoff queue, distributable as a single CC plugin"
+  },
+  "plugins": [
+    {
+      "name": "requirements-board",
+      "description": "Local Airtable-style requirements editor + AI handoff queue for Claude Code projects",
+      "version": "0.1.0",
+      "source": "./",
+      "author": {
+        "name": "dawei"
+      }
+    }
+  ]
+}
