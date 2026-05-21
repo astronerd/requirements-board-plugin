@@ -1,6 +1,6 @@
 {
   "name": "requirements-board",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Local Airtable-style requirements editor + AI handoff queue for Claude Code projects",
   "author": {
     "name": "dawei",
